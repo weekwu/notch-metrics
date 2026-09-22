@@ -66,16 +66,18 @@ final class NotchWindowController: NSObject {
     private func reposition() {
         guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
         let top = screen.frame.maxY
-        let notchDepth = max(34, screen.safeAreaInsets.top)
         let leftEdge = screen.auxiliaryTopLeftArea?.maxX
         let rightEdge = screen.auxiliaryTopRightArea?.minX
-        let notchWidth = leftEdge.flatMap { left in rightEdge.map { $0 - left } }
-            .map { min(250, max(170, $0)) } ?? 198
+        let hasNotch = screen.safeAreaInsets.top > 0 && leftEdge != nil && rightEdge != nil
+        let notchDepth = max(34, screen.safeAreaInsets.top)
+        let notchWidth = hasNotch
+            ? min(250, max(170, (rightEdge ?? 0) - (leftEdge ?? 0)))
+            : 0
         let notchCenter = leftEdge.flatMap { left in rightEdge.map { (left + $0) / 2 } }
             ?? screen.frame.midX
         let cardHeight = notchDepth + 180
         let triggerHeight = notchDepth + 8
-        let triggerWidth = notchWidth + 16
+        let triggerWidth = hasNotch ? notchWidth + 16 : 210
         presentation.updateNotch(depth: notchDepth, width: notchWidth)
         trigger.setFrame(NSRect(x: notchCenter - triggerWidth / 2, y: top - triggerHeight,
                                 width: triggerWidth, height: triggerHeight), display: true)

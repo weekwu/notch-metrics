@@ -181,16 +181,9 @@ struct NotchRootView: View {
     var body: some View {
         ZStack(alignment: .top) {
             if presentation.isExpanded {
-                IslandShape(notchWidth: presentation.notchWidth, shoulderDepth: presentation.notchDepth + 9)
-                    .fill(.black)
-                    .overlay {
-                        IslandShape(notchWidth: presentation.notchWidth, shoulderDepth: presentation.notchDepth + 9)
-                            .stroke(.white.opacity(0.12), lineWidth: 0.7)
-                            .mask(alignment: .bottom) {
-                                Rectangle().frame(height: 180)
-                            }
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.86, anchor: .top)))
+                IslandShape(notchWidth: presentation.notchWidth, notchDepth: presentation.notchDepth)
+                    .fill(.black, style: FillStyle(eoFill: true))
+                    .transition(.opacity)
                 ExpandedMetrics(monitor: monitor)
                     .padding(.top, presentation.notchDepth)
                     .transition(.asymmetric(
@@ -215,37 +208,18 @@ struct NotchRootView: View {
 
 private struct IslandShape: Shape {
     let notchWidth: CGFloat
-    let shoulderDepth: CGFloat
+    let notchDepth: CGFloat
 
     func path(in rect: CGRect) -> Path {
-        let halfNeck = min(notchWidth / 2, rect.width / 2 - 42)
-        let shoulders = min(shoulderDepth, rect.height * 0.38)
-        let radius: CGFloat = 25
-        var path = Path()
-        path.move(to: CGPoint(x: rect.midX - halfNeck, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX + halfNeck, y: rect.minY))
-        path.addCurve(
-            to: CGPoint(x: rect.maxX - radius, y: rect.minY + shoulders),
-            control1: CGPoint(x: rect.midX + halfNeck + 6, y: rect.minY + shoulders * 0.64),
-            control2: CGPoint(x: rect.maxX - radius, y: rect.minY + shoulders * 0.18)
-        )
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + shoulders + radius),
-                          control: CGPoint(x: rect.maxX, y: rect.minY + shoulders))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - radius))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX - radius, y: rect.maxY),
-                          control: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX + radius, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - radius),
-                          control: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + shoulders + radius))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + radius, y: rect.minY + shoulders),
-                          control: CGPoint(x: rect.minX, y: rect.minY + shoulders))
-        path.addCurve(
-            to: CGPoint(x: rect.midX - halfNeck, y: rect.minY),
-            control1: CGPoint(x: rect.minX + radius, y: rect.minY + shoulders * 0.18),
-            control2: CGPoint(x: rect.midX - halfNeck - 6, y: rect.minY + shoulders * 0.64)
-        )
-        path.closeSubpath()
+        var path = UnevenRoundedRectangle(
+            topLeadingRadius: 16,
+            bottomLeadingRadius: 24,
+            bottomTrailingRadius: 24,
+            topTrailingRadius: 16
+        ).path(in: rect)
+        // The real camera housing supplies the black center; draw only its sides.
+        path.addRect(CGRect(x: rect.midX - notchWidth / 2, y: rect.minY,
+                            width: notchWidth, height: notchDepth))
         return path
     }
 }
