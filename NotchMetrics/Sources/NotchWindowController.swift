@@ -78,7 +78,7 @@ final class NotchWindowController: NSObject {
         let cardHeight = notchDepth + 180
         let triggerHeight = notchDepth + 8
         let triggerWidth = hasNotch ? notchWidth + 16 : 210
-        presentation.updateNotch(depth: notchDepth, width: notchWidth)
+        presentation.updateNotch(depth: notchDepth)
         trigger.setFrame(NSRect(x: notchCenter - triggerWidth / 2, y: top - triggerHeight,
                                 width: triggerWidth, height: triggerHeight), display: true)
         card.setFrame(NSRect(x: notchCenter - cardWidth / 2, y: top - cardHeight,

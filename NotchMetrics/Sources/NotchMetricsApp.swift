@@ -27,16 +27,14 @@ final class NotchPresentation: ObservableObject {
     @Published private(set) var isExpanded = false
     @Published private(set) var isPinned = false
     @Published private(set) var notchDepth: CGFloat = 34
-    @Published private(set) var notchWidth: CGFloat = 198
     private var closeWorkItem: DispatchWorkItem?
     private weak var controller: NotchWindowController?
     var onOpenSettings: (() -> Void)?
 
     func attach(_ controller: NotchWindowController) { self.controller = controller }
 
-    func updateNotch(depth: CGFloat, width: CGFloat) {
+    func updateNotch(depth: CGFloat) {
         if notchDepth != depth { notchDepth = depth }
-        if notchWidth != width { notchWidth = width }
     }
 
     func triggerHoverChanged(_ inside: Bool) { updateHover() }
@@ -181,8 +179,13 @@ struct NotchRootView: View {
     var body: some View {
         ZStack(alignment: .top) {
             if presentation.isExpanded {
-                IslandShape(notchWidth: presentation.notchWidth, notchDepth: presentation.notchDepth)
-                    .fill(.black, style: FillStyle(eoFill: true))
+                UnevenRoundedRectangle(
+                    topLeadingRadius: 0,
+                    bottomLeadingRadius: 24,
+                    bottomTrailingRadius: 24,
+                    topTrailingRadius: 0
+                )
+                    .fill(.black)
                     .transition(.opacity)
                 ExpandedMetrics(monitor: monitor)
                     .padding(.top, presentation.notchDepth)
@@ -203,24 +206,6 @@ struct NotchRootView: View {
             Button("退出 Notch Metrics") { NSApp.terminate(nil) }
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.84), value: presentation.isExpanded)
-    }
-}
-
-private struct IslandShape: Shape {
-    let notchWidth: CGFloat
-    let notchDepth: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        var path = UnevenRoundedRectangle(
-            topLeadingRadius: 16,
-            bottomLeadingRadius: 24,
-            bottomTrailingRadius: 24,
-            topTrailingRadius: 16
-        ).path(in: rect)
-        // The real camera housing supplies the black center; draw only its sides.
-        path.addRect(CGRect(x: rect.midX - notchWidth / 2, y: rect.minY,
-                            width: notchWidth, height: notchDepth))
-        return path
     }
 }
 
