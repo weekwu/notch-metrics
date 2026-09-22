@@ -24,9 +24,14 @@ struct NotchMetricsApp: App {
 
 @MainActor
 final class NotchPresentation: ObservableObject {
+    enum Theme: String {
+        case classic, orbit
+    }
+
     @Published private(set) var isExpanded = false
     @Published private(set) var isPinned = false
     @Published private(set) var notchDepth: CGFloat = 34
+    @Published private(set) var theme = Theme(rawValue: UserDefaults.standard.string(forKey: "notch.theme") ?? "") ?? .classic
     private var closeWorkItem: DispatchWorkItem?
     private weak var controller: NotchWindowController?
     var onOpenSettings: (() -> Void)?
@@ -54,6 +59,11 @@ final class NotchPresentation: ObservableObject {
     func togglePinned() {
         isPinned.toggle()
         setExpanded(true)
+    }
+
+    func cycleTheme() {
+        theme = theme == .classic ? .orbit : .classic
+        UserDefaults.standard.set(theme.rawValue, forKey: "notch.theme")
     }
 
     func close() {
@@ -187,7 +197,13 @@ struct NotchRootView: View {
                 )
                     .fill(.black)
                     .transition(.opacity)
-                ExpandedMetrics(monitor: monitor)
+                Group {
+                    if presentation.theme == .classic {
+                        ExpandedMetrics(monitor: monitor, presentation: presentation)
+                    } else {
+                        OrbitMetrics(monitor: monitor, presentation: presentation)
+                    }
+                }
                     .padding(.top, presentation.notchDepth)
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.86, anchor: .top)),
@@ -198,7 +214,6 @@ struct NotchRootView: View {
         .frame(width: 380, height: presentation.notchDepth + 180, alignment: .top)
         .contentShape(Rectangle())
         .onHover { presentation.cardHoverChanged($0) }
-        .onTapGesture { presentation.togglePinned() }
         .contextMenu {
             Button("立即刷新 Codex") { monitor.refreshQuota() }
             Button("设置…") { presentation.onOpenSettings?() }
@@ -206,11 +221,13 @@ struct NotchRootView: View {
             Button("退出 Notch Metrics") { NSApp.terminate(nil) }
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.84), value: presentation.isExpanded)
+        .animation(.easeInOut(duration: 0.24), value: presentation.theme)
     }
 }
 
 private struct ExpandedMetrics: View {
     @ObservedObject var monitor: NotchMonitor
+    @ObservedObject var presentation: NotchPresentation
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 7) {
@@ -218,6 +235,7 @@ private struct ExpandedMetrics: View {
                 Text("NOTCH METRICS").tracking(2.2)
                 Spacer()
                 Text("LIVE").tracking(1.4).foregroundStyle(.white.opacity(0.32))
+                IslandControls(presentation: presentation)
             }
             .font(.system(size: 9, weight: .semibold, design: .rounded))
             .foregroundStyle(.white.opacity(0.60))
@@ -281,6 +299,163 @@ private struct ExpandedMetrics: View {
             }.frame(height: 5)
             Text(quotaValue(quota)).font(.system(size: 11, weight: .semibold, design: .rounded))
                 .monospacedDigit().frame(width: 38, alignment: .trailing)
+        }
+    }
+}
+
+private struct IslandControls: View {
+    @ObservedObject var presentation: NotchPresentation
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button {
+                presentation.cycleTheme()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "circle.hexagongrid")
+                    Text("主题")
+                }
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.78))
+                .padding(.horizontal, 8)
+                .frame(height: 23)
+                .background(.white.opacity(0.10), in: Capsule())
+            }
+            .help("切换外观")
+
+            Button {
+                presentation.togglePinned()
+            } label: {
+                Image(systemName: presentation.isPinned ? "pin.fill" : "pin")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(presentation.isPinned ? .white : .white.opacity(0.55))
+                    .frame(width: 23, height: 23)
+                    .background(.white.opacity(presentation.isPinned ? 0.17 : 0.07), in: Circle())
+            }
+            .help(presentation.isPinned ? "取消固定" : "固定灵动岛")
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct OrbitMetrics: View {
+    @ObservedObject var monitor: NotchMonitor
+    @ObservedObject var presentation: NotchPresentation
+    private let fiveHourColor = Color(red: 0.40, green: 0.75, blue: 1.0)
+    private let weeklyColor = Color(red: 0.57, green: 0.89, blue: 0.77)
+
+    var body: some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 7) {
+                Circle().fill(weeklyColor).frame(width: 5, height: 5)
+                Text("CODEX  /  LIVE")
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .tracking(1.8)
+                    .foregroundStyle(.white.opacity(0.57))
+                Spacer()
+                IslandControls(presentation: presentation)
+            }
+
+            HStack(spacing: 15) {
+                ZStack {
+                    quotaArc(monitor.quota.fiveHour, diameter: 126, width: 10, color: fiveHourColor)
+                    quotaArc(monitor.quota.weekly, diameter: 96, width: 9, color: weeklyColor)
+                    VStack(spacing: 0) {
+                        Text("CPU")
+                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .tracking(1.5)
+                            .foregroundStyle(.white.opacity(0.42))
+                        HStack(alignment: .firstTextBaseline, spacing: 1) {
+                            Text(monitor.temperature.map { String(format: "%.0f", $0) } ?? "—")
+                                .font(.system(size: 27, weight: .light, design: .rounded))
+                            Text("°")
+                                .font(.system(size: 14, weight: .regular, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                        .foregroundStyle(.white)
+                        .monospacedDigit()
+                    }
+                    .offset(y: -1)
+                }
+                .frame(width: 130, height: 130)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 5) {
+                        Text(monitor.quota.issue?.title ?? "剩余额度")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.46))
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if monitor.isQuotaLoading {
+                            ProgressView().controlSize(.mini)
+                        }
+                    }
+                    .padding(.bottom, 5)
+                    quotaLegend("5H", monitor.quota.fiveHour, color: fiveHourColor)
+                    quotaLegend("WEEK", monitor.quota.weekly, color: weeklyColor)
+                        .padding(.top, 5)
+                    Rectangle()
+                        .fill(.white.opacity(0.12))
+                        .frame(height: 1)
+                        .padding(.vertical, 10)
+                    networkRow("arrow.down", monitor.download, color: fiveHourColor)
+                    networkRow("arrow.up", monitor.upload, color: weeklyColor)
+                        .padding(.top, 5)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .padding(.horizontal, 21)
+        .padding(.top, 13)
+        .padding(.bottom, 9)
+        .frame(width: 380, height: 180)
+        .foregroundStyle(.white)
+    }
+
+    private func quotaArc(_ quota: QuotaWindow?, diameter: CGFloat, width: CGFloat, color: Color) -> some View {
+        let start = 0.15
+        let sweep = 0.70
+        let progress = min(1, max(0, (quota?.remaining ?? 0) / 100))
+        return ZStack {
+            Circle()
+                .trim(from: start, to: start + sweep)
+                .stroke(.white.opacity(0.11), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            if progress > 0 {
+                Circle()
+                    .trim(from: start, to: start + sweep * progress)
+                    .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .animation(.easeInOut(duration: 0.55), value: progress)
+            }
+        }
+        .rotationEffect(.degrees(90))
+        .frame(width: diameter, height: diameter)
+        .accessibilityLabel(quota == nil ? "额度暂无数据" : "剩余额度 \(quotaValue(quota))")
+    }
+
+    private func quotaLegend(_ name: String, _ quota: QuotaWindow?, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 5, height: 5)
+            Text(name)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.68))
+            Spacer()
+            Text(quotaValue(quota))
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+        }
+    }
+
+    private func networkRow(_ symbol: String, _ value: Double?, color: Color) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 12)
+            Text(rate(value))
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .monospacedDigit()
+            Spacer(minLength: 0)
         }
     }
 }
