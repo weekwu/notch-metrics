@@ -4,6 +4,8 @@
 *.o
 *.dSYM/
 *.log
+__pycache__/
+*.pyc
 .env
 .env.*
 .codex/
