@@ -9,6 +9,20 @@
   <img src="docs/images/desktop-card.png" width="716" alt="Glass Metrics 在桌面上显示 CPU 温度、网速和 Codex 限额">
 </p>
 
+## 灵动岛独立版：Notch Metrics
+
+同一仓库的 `NotchMetrics/` 目录包含一个原生灵动岛实验版：完整黑色矩形与 MacBook 刘海融合，并提供四种可切换主题。它保留为独立应用，不会替换下面介绍的桌面悬浮卡片。
+
+<p align="center">
+  <a href="NotchMetrics/README.md"><img src="NotchMetrics/Resources/AppIcon.png" width="72" alt="Notch Metrics 图标"></a>
+  <br><a href="NotchMetrics/README.md"><b>Notch Metrics 使用指南与截图 →</b></a>
+</p>
+
+<p align="center">
+  <img src="NotchMetrics/docs/screenshots/activity-theme.png" width="100%" alt="Notch Metrics Codex 动态主题">
+  <br><sub>Codex 动态 · 安全动作轨迹与任务状态</sub>
+</p>
+
 使用 Swift、SwiftUI 和 AppKit 构建。Apple Silicon 优先，macOS 26+ 使用原生 Liquid Glass，较早系统使用 material 背景。没有菜单栏图标；拖动移动，右键设置或退出。
 
 ## 功能

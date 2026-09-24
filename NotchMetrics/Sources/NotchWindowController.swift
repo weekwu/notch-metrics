@@ -39,7 +39,7 @@ final class NotchWindowController: NSObject {
     func show() {
         reposition()
         trigger.orderFrontRegardless()
-        monitor.start()
+        monitor.start(networkEnabled: presentation.theme != .activity)
     }
 
     func setExpanded(_ expanded: Bool) {
@@ -116,24 +116,13 @@ private final class HoverTriggerView: NSView {
     let monitor = NotchMonitor()
     let presentation = NotchPresentation()
     private var controller: NotchWindowController?
-    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = NotchWindowController(monitor: monitor, presentation: presentation)
-        presentation.onOpenSettings = { [weak self] in self?.showSettings() }
-        controller?.show()
-    }
-
-    private func showSettings() {
-        if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 350), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-            window.title = "Notch Metrics 设置"
-            window.contentView = NSHostingView(rootView: NotchSettings(monitor: monitor, presentation: presentation))
-            window.center()
-            settingsWindow = window
+        presentation.onThemeChange = { [weak monitor] theme in
+            monitor?.setNetworkSamplingEnabled(theme != .activity)
         }
-        NSApp.activate(ignoringOtherApps: true)
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        controller?.show()
     }
 
     func applicationWillTerminate(_ notification: Notification) { monitor.stop() }

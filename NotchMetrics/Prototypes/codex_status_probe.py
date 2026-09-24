@@ -301,6 +301,7 @@ def main() -> int:
     parser.add_argument("--self-test", action="store_true", help="创建临时线程验证完成、审批和用户输入状态")
     parser.add_argument("--test-case", choices=["all", "completion", "approval", "input", "failure"], default="all")
     parser.add_argument("--notify-test", action="store_true", help="验证 agent-turn-complete 外部通知")
+    parser.add_argument("--thread-id", help="只读取指定线程的运行状态，不读取消息内容")
     args = parser.parse_args()
 
     notify_state = Path("/tmp/notch-metrics-notify-probe.json")
@@ -328,6 +329,15 @@ def main() -> int:
         threads = snapshot(server, max(1, min(args.limit, 1000)))
         print(json.dumps({"transport": "independent-stdio", "loadedThreads": loaded_count}, ensure_ascii=False))
         print(describe(threads))
+
+        if args.thread_id:
+            try:
+                read = server.request("thread/read", {"threadId": args.thread_id, "includeTurns": False})
+                thread = read.get("thread")
+                kind, flags = status_of(thread) if isinstance(thread, dict) else ("missing", ())
+                print(json.dumps({"specifiedThread": "found", "status": kind, "activeFlags": list(flags)}, ensure_ascii=False))
+            except RuntimeError:
+                print(json.dumps({"specifiedThread": "unavailable", "status": "unknown", "activeFlags": []}, ensure_ascii=False))
 
         if args.self_test:
             print(json.dumps({"selfTest": controlled_tests(server, args.test_case)}, ensure_ascii=False, sort_keys=True))
